@@ -9,9 +9,11 @@ tags:
 description: "接续 Linux 基本操作系列，介绍网络配置与诊断、文件传输、归档压缩、防火墙基础及常用排障清单，帮助把基础命令串成实际运维流程。"
 ---
 
-上一篇：[Linux 基本操作（二）：进程、服务与软件](/articles/Linux/Linux基本操作-进程服务与软件/)。
+上一篇：[Linux 基本操作（二）：进程、服务与软件](/articles/Linux/Linux 基本操作-进程服务与软件/)。
 
 # 七、网络管理
+
+> 本章的 `ip addr`、`ip route`、`nmcli`、`grubby`、`firewall-cmd` 等命令需要 root 权限；普通用户请加 `sudo`。文中 IP、网卡名、主机名、DNS 均为示例，执行前用 `ip addr`、`nmcli device status` 换成自己的值。
 
 ## 1.NetworkManager
 
@@ -51,9 +53,11 @@ ss -tunlp
 ```bash
 ip addr add 192.168.78.210/24 dev eth1
 ip link set eth1 up
-ip link set eth1 down
-ip route add default via 192.168.2.2
+# ip link set eth1 down   # 仅演示关闭，勿与上一行连用
+ip route add default via 192.168.78.2 dev eth1
 ```
+
+网关必须与网卡地址在同一网段；上例的 `192.168.78.210/24` 对应网关 `192.168.78.2`。
 
 ## 4.网卡命名规则
 
@@ -204,6 +208,8 @@ getent hosts www.baidu.com
 resolvectl status
 ```
 
+`resolvectl` 依赖 systemd-resolved；RHEL 9 默认安装不一定启用该服务。若命令不存在，可以用 `nmcli device show eth1 | grep -i dns` 查看 DNS。
+
 ## 8.wget 和 curl
 
 `wget` 适合下载文件，`curl` 更适合调试 HTTP 请求、上传下载和接口测试。
@@ -226,7 +232,7 @@ VMware 常见网络模式有桥接、NAT、仅主机三种。
 
 ### Bridged 桥接模式
 
-桥接模式让虚拟机像局域网中的一台真实主机一样接入网络。虚拟机 IP 应与物理主机在同一网段，网关和 DNS 通常与物理主机一致。
+桥接模式下虚拟机直接接入物理网段，与局域网主机处于同一广播域。虚拟机 IP 应与物理主机在同一网段，网关和 DNS 通常与物理主机一致。
 
 ![VMware 桥接模式](https://raw.githubusercontent.com/Lehuang0212/Myblog-images/main/images/linux/20251214212020750.png)
 
@@ -287,6 +293,8 @@ firewall-cmd --reload
 systemctl disable --now firewalld
 ```
 
+该命令会立即停止防火墙并取消开机自启，所有端口对网络开放；恢复用 `systemctl enable --now firewalld`，恢复到原规则集用 `firewall-cmd --reload`。
+
 ## 2.scp
 
 `scp` 基于 SSH，用法简单，适合临时复制文件。
@@ -322,7 +330,7 @@ rsync -av root@192.168.78.129:/mnt/ /mnt/
 | `-a` | 归档模式，包含递归、权限、时间戳、链接等 |
 | `-v` | 显示过程 |
 | `-z` | 传输时压缩 |
-| `--delete` | 删除目标端多余文件，使两端一致 |
+| `--delete` | 删除目标端多余文件，使两端一致；执行前先加 `-n`（`--dry-run`）核对 |
 | `--progress` | 显示传输进度 |
 
 注意源路径结尾 `/` 的区别：
@@ -339,7 +347,7 @@ truncate -s 500M file
 dd if=/dev/zero of=file bs=1M count=500
 ```
 
-`truncate` 速度快，常用于创建稀疏文件；`dd` 会实际写入数据，更适合模拟真实写入。
+`truncate` 速度快，常用于创建稀疏文件；`dd` 会实际写入数据，更适合模拟真实写入。`dd` 的 `of=file` 会覆盖同名文件，建议在 `/tmp` 或专用测试目录执行。
 
 ## 5.tar 归档
 
@@ -354,6 +362,8 @@ tar xf etc.tar -C /mnt
 tar --delete -f etc.tar file
 tar --get -f etc.tar file
 ```
+
+GNU tar 归档绝对路径时会向 stderr 输出 `tar: Removing leading '/' from member names`，这是正常提示，不是失败。
 
 常用参数：
 
@@ -486,7 +496,9 @@ dnf provides command_name
 dnf history
 ```
 
-# 十一、基础总结
+# 十一、系列总结
+
+本文是 Linux 基本操作系列的第三篇，下面的总结覆盖整个系列。
 
 Linux 基础不是零散命令的堆砌，而是一套围绕“资源管理”的体系：用户和权限决定谁能访问资源，进程和服务决定程序如何运行，软件管理决定系统能力如何扩展，网络和文件传输决定主机如何与外界协作。
 

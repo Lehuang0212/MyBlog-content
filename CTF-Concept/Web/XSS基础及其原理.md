@@ -8,7 +8,7 @@ tags:
 description: "从会话、Cookie 和浏览器安全机制入手，解释 XSS 的成因与主要类型，梳理载荷构造、实际危害、蠕虫传播及输入输出防护方法。"
 ---
 
-> 本文根据深信服 SCSA-S 课程《XSS》九节课件整理，覆盖会话管理、Session 攻击、Cookie 安全、HTTP/HTTPS、XSS 原理与分类、Payload 构造、XSS 利用、XSS Worm 与防御。靶场部分见《CTFHUB 入门 XSS 实战 6 题》。
+> 本文根据深信服 SCSA-S 课程《XSS》九节课件整理，覆盖会话管理、Session 攻击、Cookie 安全、HTTP/HTTPS、XSS 原理与分类、Payload 构造、XSS 利用、XSS Worm 与防御。靶场部分见《XSS 入门：CTFHub 实战 6 题》。
 
 # 引言
 
@@ -84,7 +84,7 @@ Cookie-based 方式把登录凭证直接写入客户端 Cookie，减少服务端
 
 ## 1.4 Token-based 会话管理
 
-Session 和 Cookie 都依赖 Cookie，不适合原生 App 和纯 API 服务。Token-based 方式把登录凭证称为 Token，客户端在后续请求中通过 URL 参数或 HTTP 头主动携带 Token。
+Session 与 Cookie-based 方案都依托浏览器 Cookie，不适合原生 App 和纯 API 服务。Token-based 方式把登录凭证称为 Token，客户端在后续请求中通过 URL 参数或 HTTP 头主动携带 Token。
 
 **优点**：
 
@@ -205,7 +205,7 @@ Cookie 常用于保存会话信息。攻击者获取 Cookie 后，可以在有�
 
 **Domain**：设置 Cookie 时如果不指定 Domain，默认是当前域。子域可以通过 JavaScript 把 Domain 设置为父域，从而在多个子域共享 Cookie；代价是控制其他子域的攻击者也能读取该 Cookie。Domain 不允许设置为下一级子域或其他外域。
 
-**Path**：不指定 Path 时，默认是当前页面路径。JavaScript 可以设置 Cookie 到任意路径，但只有目标路径下的页面 JavaScript 能读取。Path 不能防止重要 Cookie 被窃取，跨 iframe 的 DOM 操作仍可能读取。
+**Path**：不指定 Path 时，默认是当前页面路径。JavaScript 可以设置 Cookie 到任意路径，但只有目标路径下的页面 JavaScript 能读取。Path 不能防止重要 Cookie 被窃取，同源 iframe 的 DOM 操作仍可能读取。
 
 ## 3.4 HttpOnly
 
@@ -219,7 +219,7 @@ setcookie("test", "1", time()+3600, "/", "", 0, 1);
 
 `setcookie` 的第 7 个参数是 HttpOnly 标志，`0` 为关闭，`1` 为开启，默认 `0`。
 
-HttpOnly 不是 XSS 的完整防御：它只能阻止脚本读取 Cookie，不能阻止 XSS 以受害者身份发起请求、修改页面或进行钓鱼。此外，历史漏洞可能泄露 HttpOnly Cookie，例如 Apache 2.2.0–2.2.21 的 CVE-2012-0053：攻击者植入超大 Cookie，使请求头超过 `LimitRequestFieldSize`（4192 字节），Apache 返回 400 错误，错误信息中包含 HttpOnly Cookie。
+HttpOnly 不是 XSS 的完整防御：它只能阻止脚本读取 Cookie，不能阻止 XSS 以受害者身份发起请求、修改页面或进行钓鱼。此外，历史漏洞可能泄露 HttpOnly Cookie，例如 Apache 2.2.0–2.2.21 的 CVE-2012-0053：攻击者植入超大 Cookie，使请求头超过 `LimitRequestFieldSize`（默认通常为 8190 字节，具体值取决于 `httpd.conf`；课件若给出 4192，按特定配置理解），Apache 返回 400 错误，错误信息中包含 HttpOnly Cookie。
 
 ## 3.5 Secure
 
@@ -239,6 +239,8 @@ Cookie 按过期时间分为两类：
 ---
 
 # 四、HTTP/HTTPS 与弱 Session ID
+
+> HTTP/HTTPS 的完整内容见《HTTP 报文与 HTTPS》，本节只保留与 XSS 相关的部分。
 
 ## 4.1 HTTP 协议的三个风险
 
@@ -287,7 +289,7 @@ DVWA 的 Weak Session IDs 模块：
 | --- | --- | --- |
 | Low | 自增数字，`dvwaSession` 从 1 开始 | 预测下一个数字 |
 | Medium | `time()` 返回的时间戳 | 生成当前时间戳 |
-| High | 自增数字再做 MD5 | 白盒审计源码后计算 |
+| High | 自增数字再做 MD5 | 离线枚举 `md5(1..n)` 反查当前值，再计算下一个 |
 | Impossible | 随机数 + 时间戳 + 固定字符串，再做 SHA1 | 稳定安全的组合 |
 
 弱 Session ID 的本质是**凭证熵不足**：ID 的空间太小或生成规律可推导，攻击者可以枚举或计算。
@@ -403,7 +405,7 @@ JavaScript 可以访问 DOM 并修改页面内容。常见的危险操作（sink
 
 DOM 型 XSS 的数据流是 URL → 浏览器，服务端可能完全看不到 payload。例如页面从 `location.hash` 或 `location.search` 读取数据，再写入 `innerHTML`。
 
-**注意**：通过 `innerHTML` 插入的 `<script>` 标签通常不会执行，因为浏览器把通过 `innerHTML` 插入的脚本标记为已执行。攻击者会使用事件处理器，例如 `<img src=x onerror=...>`，或通过闭合字符串、注入 HTML 属性来触发脚本。
+**注意**：通过 `innerHTML` 插入的 `<script>` 标签通常不会执行，因为 HTML 规范给这类脚本设置了 already started 标志，解析器会跳过它。攻击者会使用事件处理器，例如 `<img src=x onerror=...>`，或通过闭合字符串、注入 HTML 属性来触发脚本。
 
 ---
 
@@ -520,6 +522,8 @@ XSS Worm 是一段脚本程序，通常用 JavaScript 或 VBScript 编写，在�
 - **MySpace Samy Worm（2005 年 10 月 4 日）**：Samy 利用 MySpace 的 XSS 漏洞，让用户在不知情的情况下把作者加为好友，并在个人简介中加入“samy is my hero”。蠕虫在一天内感染超过 100 万用户，导致 MySpace 服务器崩溃。
 - **新浪微博 XSS 蠕虫（2011 年 6 月 28 日）**：用户自动发布带链接的微博和私信，并自动关注 `hellosamy`。攻击持续 16 分钟，感染约 33000 个用户。漏洞成因是新浪对参数 `g` 完全没有过滤；Chrome、Safari 的 XSS Filter 拦截了攻击，IE、Firefox 未幸免。
 
+以上数字引自课件或公开报道，具体统计口径可能不同。
+
 XSS Worm 的关键是**自动传播**：受害者浏览器执行脚本后，脚本代替受害者向其他用户发送带 payload 的链接或消息，形成链式感染。
 
 ---
@@ -588,7 +592,7 @@ echo htmlspecialchars($query, ENT_QUOTES, 'UTF-8');
 
 - 会话 Cookie 设置 `HttpOnly`，降低 XSS 窃取 Cookie 的风险；
 - 设置 `Secure`，仅通过 HTTPS 传输 Cookie；
-- 部署 CSP（Content Security Policy），限制脚本来源，作为纵深防御；
+- 部署 CSP（Content Security Policy，内容安全策略），限制脚本来源，作为纵深防御；
 - 对富文本使用白名单清洗，而不是简单替换 `<script>`；
 - 对用户输入做长度限制和类型校验；
 - 对管理后台、敏感操作增加二次验证；
@@ -648,3 +652,5 @@ XSS 的核心是**不可信数据进入 HTML/JavaScript 上下文并被浏览器
 8. **防御**：输入验证、输出编码、上下文转义、HttpOnly、CSP。
 
 XSS 不是单一的“弹窗漏洞”。它的实际影响取决于受害者的权限、Cookie 的安全属性、应用的 CSP 配置以及攻击者是否能形成自动传播。分析时应结合数据流、输出上下文和浏览器解析行为，而不是只测试一个 `<script>alert(1)</script>`。
+
+> 本文所有技术内容仅用于授权测试与防御学习。未经授权对真实系统进行测试，可能触犯法律。

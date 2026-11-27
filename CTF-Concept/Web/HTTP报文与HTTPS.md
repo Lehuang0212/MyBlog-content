@@ -9,7 +9,7 @@ tags:
 description: "接续 HTTP 协议基础，拆解请求与响应报文、常见首部字段及 HTTPS 的传输保护机制，并从协议特性出发归纳相关攻击面与加固要点。"
 ---
 
-> 本文是《HTTP 协议基础》的续篇，讲三件事：HTTP 报文长什么样、首部字段怎么读、HTTPS 如何保护传输；最后补上协议特性对应的攻击面与加固清单。
+> 本文根据深信服 SCSA-S 课程《HTTP 协议》相关课次整理，是《HTTP 协议基础》的续篇，讲四件事：HTTP 报文长什么样、首部字段怎么读、HTTPS 如何保护传输，以及协议特性对应的攻击面与加固清单。
 >
 > 想先补协议基础，见《HTTP 协议基础》；想动手做靶场，见《HTTP 实战：CTFHub 入门五题》。
 
@@ -38,7 +38,7 @@ Cookie: session=abc123
 结构是：
 
 ```text
-请求行（方法 + URI + 版本）
+请求行（方法 + 请求目标 + 版本）
 请求首部字段
 通用首部字段
 实体首部字段
@@ -51,7 +51,7 @@ Cookie: session=abc123
 ```http
 HTTP/1.1 200 OK
 Server: nginx/1.24.0
-Date: Wed, 05 Nov 2026 15:00:00 GMT
+Date: Thu, 05 Nov 2026 15:00:00 GMT
 Content-Type: text/html; charset=utf-8
 Content-Length: 1024
 Set-Cookie: session=abc123; HttpOnly; Secure
@@ -87,6 +87,7 @@ Set-Cookie: session=abc123; HttpOnly; Secure
 | --- | --- | --- |
 | `Cache-Control` | 控制缓存机制 | 配置不当导致敏感数据被缓存 |
 | `Connection` | 控制连接（如 `close`、`keep-alive`） | 影响持久连接与走私 |
+| `Transfer-Encoding` | 指定分块传输等编码方式 | 与 `Content-Length` 冲突时可能导致请求走私 |
 | `Date` | 报文创建时间 | 时间戳分析 |
 
 **请求首部字段**（客户端 → 服务器）
@@ -118,14 +119,14 @@ Set-Cookie: session=abc123; HttpOnly; Secure
 
 **实体首部字段**（描述主体内容）
 
-| 字段 | 作用 |
-| --- | --- |
-| `Allow` | 通知客户端支持的方法（如 `GET, HEAD`） |
-| `Content-Encoding` | 主体采用的编码（如 gzip） |
-| `Content-Language` | 主体语言 |
-| `Content-Length` | 主体大小 |
-| `Content-Location` | 主体对应的实际 URI |
-| `Content-Type` | 主体的媒体类型 |
+| 字段 | 作用 | 安全含义 |
+| --- | --- | --- |
+| `Allow` | 通知客户端支持的方法（如 `GET, HEAD`） | 方法枚举 |
+| `Content-Encoding` | 主体采用的编码（如 gzip） | 编码混淆、过滤绕过 |
+| `Content-Language` | 主体语言 | 内容协商 |
+| `Content-Length` | 主体大小 | 与 TE 冲突导致走私 |
+| `Content-Location` | 主体对应的实际 URI | 诱导加载、信息泄露 |
+| `Content-Type` | 主体的媒体类型 | MIME 嗅探、XSS |
 
 **Cookie 首部字段**
 
@@ -134,9 +135,11 @@ Set-Cookie: session=abc123; HttpOnly; Secure
 | `Set-Cookie` | 响应 | 服务器设置 Cookie |
 | `Cookie` | 请求 | 客户端回传 Cookie |
 
+chunked 报文用分块长度标识边界：`<size>\r\n<data>\r\n...0\r\n\r\n`。`Content-Length` 与 `Transfer-Encoding` 同时出现且解释不一致，是请求走私的前提。
+
 ## 1.3 Cache-Control 指令
 
-`Cache-Control` 是缓存行为的"总开关"，课件分别列了请求指令和响应指令。
+`Cache-Control` 决定缓存行为，课件分别列了请求指令和响应指令。
 
 **请求指令**
 
@@ -266,11 +269,12 @@ TLS 不是一种算法，而是一套算法组合。理解它，需要掌握四�
 | 机制 | 作用 | 在 TLS 中的角色 |
 | --- | --- | --- |
 | 对称加密（AES、ChaCha20） | 加解密快 | 加密真正的业务数据 |
-| 非对称加密（RSA、ECDHE） | 加解密慢，但能安全交换密钥 | 协商出对称密钥 |
+| 密钥交换（ECDHE、DHE） | 协商共享密钥，提供前向保密 | 生成预主密钥 |
+| 非对称加密/签名（RSA） | 加解密慢；用于签名验签、旧版本密钥传输 | 身份认证、密钥传输 |
 | 哈希（SHA-256） | 单向摘要，防篡改 | 完整性校验、证书签名 |
 | 证书 + CA | 绑定"公钥 ↔ 身份" | 防冒充 |
 
-核心思路是：**用慢的非对称加密，安全地协商出一个快的对称密钥；之后用对称密钥加密数据。**
+核心思路是：**用密钥交换协商出对称密钥，用证书和签名验证身份；之后用对称密钥加密数据。**
 
 ## 2.3 TLS 1.2 协商过程
 
@@ -300,7 +304,7 @@ TLS 不是一种算法，而是一套算法组合。理解它，需要掌握四�
   |    Finished（加密的握手校验）                   |
   | ---------------------------------------------> |
   |                                                |
-  | 4. NewSessionTicket                            |
+  | 4. NewSessionTicket（启用 session ticket 时）  |
   | <--------------------------------------------- |
   |    ChangeCipherSpec                            |
   | <--------------------------------------------- |
@@ -367,7 +371,7 @@ client_write_key / server_write_key / client_write_IV / server_write_IV / ...
 
 TLS 1.3（2018 年，RFC 8446）做了大幅简化：
 
-- **1-RTT 握手**：客户端第一次就能猜出密钥协商参数，减少一个来回；
+- **1-RTT 握手**：客户端在 `ClientHello` 中直接携带 ECDHE `key_share`（预发最可能被接受的曲线组），省去 ServerKeyExchange 的一个往返；若预判错误会触发 HelloRetryRequest，多一个往返；
 - **只保留 (EC)DHE**：删掉了 RSA 密钥交换、静态 DH 等不安全/不提供前向保密的方案；
 - **只保留 AEAD**：删掉了 CBC 模式、RC4、SHA-1 等弱算法；
 - **加密证书**：服务器证书在 TLS 1.3 里也是加密传输的，减少信息泄露；
@@ -379,12 +383,14 @@ TLS 1.3（2018 年，RFC 8446）做了大幅简化：
 
 **步骤一：设置环境变量**
 
-Windows 下新建系统变量：
+Windows 下先创建 `C:\tls` 目录并确认当前用户可写，再新建系统变量：
 
 ```text
 变量名：SSLKEYLOGFILE
 变量值：C:\tls\sslkey.log
 ```
+
+支持的浏览器：Chrome、Edge、Firefox；Safari 等不支持该变量。浏览器以其他用户或管理员身份运行时，环境变量作用域可能不同。
 
 **步骤二：让 Wireshark 读取密钥文件**
 
@@ -479,8 +485,9 @@ Host: target
 ## 3.3 状态码与跳转：对响应的错误信任
 
 - **302 开放重定向**：登录成功后跳回 `next` 参数，攻击者把 `next` 改成钓鱼站；
-- **302 认证绕过**：有些系统仅根据状态码判断，非 401 即视为认证通过，攻击者可构造返回 302 的路径；
-- **304 缓存欺骗**：让用户缓存一个需要权限的页面，再诱导他人访问缓存；
+- **302 认证绕过（推测）**：若系统仅根据状态码判断（例如 `status != 401` 即视为已认证），返回 302 的公开路径可能被误判为已认证；需在目标上验证状态码与控制流的关系；
+- **缓存欺骗（Web Cache Deception）**：私密页面以 200 被共享缓存存储后，被其他用户读取；
+- **条件请求/缓存状态操纵（推测）**：伪造 `If-None-Match` 或污染 304 缓存条目，可能导致缓存与服务端状态不一致，需按目标缓存实现验证；
 - **403/404 枚举**：根据状态码差异画出目录结构；
 - **500 报错注入**：让 SQL 报错出现在错误页里。
 
@@ -627,7 +634,7 @@ Host、X-Forwarded-For、Referer、User-Agent、Origin、Authorization……每�
 
 ## 4.8 一张检查表
 
-| 检查项 | 是/否 |
+| 检查项 | 确认 |
 | --- | --- |
 | 全站 HTTPS + HSTS | ☐ |
 | 只开放必要的方法 | ☐ |
@@ -649,3 +656,5 @@ Host、X-Forwarded-For、Referer、User-Agent、Origin、Authorization……每�
 - **首部** 是输入面：Host、X-Forwarded-For、Referer、User-Agent、Cookie、Authorization 默认都不可信。
 - **HTTPS** 用"非对称协商 + 对称加密 + 证书"解决窃听、篡改、冒充，但不解决应用漏洞。
 - **防守** 要在方法、首部、Cookie、认证、代理、日志上同时设卡，单点防护没有意义。
+
+> 本文所有技术内容仅用于授权测试与防御学习。未经授权对真实系统进行测试，可能触犯法律。

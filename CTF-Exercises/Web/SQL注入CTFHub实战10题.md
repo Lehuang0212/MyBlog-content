@@ -260,7 +260,7 @@ group by x # 按照（by）一定的规则（x）进行分组
 
 ![五、布尔盲注：布尔盲注、测试](https://raw.githubusercontent.com/Lehuang0212/Myblog-images/main/images/sql/28-bool-test.png)
 
-手工逐字符猜测效率很低，使用脚本按字符二分：
+手工逐字符猜测效率很低，使用脚本按字符二分。该脚本用 `test_time()` 以响应时间差判定条件真假；`test_bool()` 是按页面关键字判定的备用写法。
 
 ```python
 import urllib.parse
@@ -364,7 +364,7 @@ print(get_str("SELECT group_concat(flag) FROM flag"))
 - 布尔盲注把查询结果转换为真/假条件；
 - `substr()` 截取字符，`ascii()` 转换为 ASCII 码，二分法缩小范围；
 - `length()` 判断字符串长度，决定循环边界；
-- 脚本中的 `test_bool()` 用页面关键字判断布尔结果，`test_time()` 用于时间盲注；
+- 脚本中的 `get_char()`/`get_str()` 实际调用 `test_time()`，用响应时间差判断；`test_bool()` 是按页面关键字判断的备用写法；
 - 请求间隔、网络抖动和页面差异会影响判断，需要设置阈值和重试。
 
 ---
@@ -677,3 +677,5 @@ GET /?id=-1%09UNION%09SELECT%091,group_concat(anzzwkuqho)%09FROM%09huizcbwvvc HT
 7. **自动化工具**：sqlmap 可以提高效率，但需要理解其输出和注入类型。
 
 SQL 注入的根因是**用户输入被当作 SQL 代码拼接执行**。防御应以参数化查询为核心，配合最小权限、关闭详细错误、输入校验、WAF 和审计，而不是只依赖关键字过滤。
+
+> 本文所有技术内容仅用于授权测试与防御学习。未经授权对真实系统进行测试，可能触犯法律。

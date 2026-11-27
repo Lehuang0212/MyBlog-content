@@ -127,7 +127,7 @@ python http_req.py <域名> <端口> <方法> <路径> [-H "名: 值"]... [-w �
 
 **操作**
 
-```bash
+```powershell
 python.exe .\http_req.py challenge-b59bb5cb4db5ac2e.sandbox.ctfhub.com 10800 CTFHUB /index.php
 ```
 
@@ -152,7 +152,7 @@ python.exe .\http_req.py challenge-b59bb5cb4db5ac2e.sandbox.ctfhub.com 10800 CTF
 
 用脚本直接请求 `index.php`，**不要跟随跳转**：
 
-```bash
+```powershell
 python.exe .\http_req.py challenge-baa98fd2065fdbcd.sandbox.ctfhub.com 10800 GET /index.php
 ```
 
@@ -201,7 +201,7 @@ curl -iL http://target/index.php    # 跟随跳转，看到最终页面
 
 请求 `index.php`：
 
-```bash
+```powershell
 python.exe .\http_req.py challenge-177ac990109d7be0.sandbox.ctfhub.com 10800 GET /index.php
 ```
 
@@ -213,7 +213,7 @@ python.exe .\http_req.py challenge-177ac990109d7be0.sandbox.ctfhub.com 10800 GET
 
 带上伪造的 Cookie 再请求一次：
 
-```bash
+```powershell
 python.exe .\http_req.py challenge-177ac990109d7be0.sandbox.ctfhub.com 10800 GET /index.php -H "Cookie: admin=1"
 ```
 
@@ -257,7 +257,7 @@ Basic 认证的流程：
 
 **操作**
 
-```bash
+```powershell
 python.exe .\http_req.py challenge-8de78f5f729ea145.sandbox.ctfhub.com 10800 GET /flag.html -w .\password_list.txt
 ```
 
@@ -289,7 +289,7 @@ flag 位于响应包源代码中——即服务器返回的 HTML 源码。
 
 直接 GET 页面：
 
-```bash
+```powershell
 python.exe .\http_req.py challenge-d61fc38d1ca40fbd.sandbox.ctfhub.com 10800 GET /index.html
 ```
 

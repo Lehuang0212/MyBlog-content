@@ -9,7 +9,7 @@ tags:
 description: "接续 Linux 基本操作系列，介绍进程查看与控制、systemd 服务管理和 RHEL 软件包管理，保留常用命令与操作示例，便于日常维护时查阅。"
 ---
 
-上一篇：[Linux 基本操作（一）：文件、用户与权限](/articles/Linux/Linux基本操作/)。
+上一篇：[Linux 基本操作（一）：文件、用户与权限](/articles/Linux/Linux 基本操作/)。
 
 # 五、进程与服务管理
 
@@ -83,7 +83,7 @@ fg %1
 
 ## 4.进程优先级
 
-Linux 中普通用户可调的 nice 值范围是 `-20` 到 `19`，数值越小优先级越高。
+Linux 的 nice 值范围是 `-20` 到 `19`，数值越小优先级越高。普通用户只能在 `0` 到 `19` 内调大 nice 值（降低优先级）；设置负值需要 root，例如 `sudo nice -n -5 command`。
 
 ```bash
 nice -n 5 command
@@ -130,23 +130,25 @@ pkill -f "command pattern"
 ```bash
 systemctl status sshd
 systemctl start sshd
-systemctl stop sshd
+systemctl stop sshd          # 远程主机上执行会断开当前 SSH 连接
 systemctl restart sshd
 systemctl reload sshd
 systemctl enable sshd
 systemctl enable --now sshd
-systemctl disable sshd
+systemctl disable sshd       # 开机不再启动，之后无法远程登录；恢复用 enable --now
 systemctl list-units --type=service
 systemctl list-unit-files
 systemctl list-dependencies sshd
 ```
 
-冻结与解冻服务：
+屏蔽与解除屏蔽服务：
 
 ```bash
-systemctl mask service
-systemctl unmask service
+systemctl mask <服务名>
+systemctl unmask <服务名>
 ```
+
+`mask` 会把单元链接到 `/dev/null`，之后无法通过 `start` 或被依赖唤醒；属于强操作，回滚用 `unmask`。
 
 系统运行目标：
 
@@ -157,6 +159,8 @@ systemctl set-default graphical.target
 systemctl isolate multi-user.target
 systemctl isolate graphical.target
 ```
+
+`isolate` 会切换到指定 target，并停止不属于该 target 的单元；在图形会话中执行 `isolate multi-user.target` 会终止图形界面。
 
 传统运行级别与 systemd target 的关系：
 
@@ -194,13 +198,13 @@ RHEL 9 常见仓库：
 | BaseOS | 操作系统核心组件 |
 | AppStream | 应用程序、语言运行时、数据库等 |
 | CRB | CodeReady Builder，开发库和构建依赖 |
-| EPEL | Fedora 社区为 RHEL 生态提供的额外软件源 |
+| EPEL | Fedora 社区为 RHEL 生态提供的额外软件源（非 Red Hat 官方仓库） |
 
 未注册的 RHEL 系统无法直接使用 Red Hat 官方订阅仓库。实验环境可使用 Red Hat Developer Subscription、离线 ISO 仓库，或使用兼容发行版仓库进行练习。
 
-## 2.订阅提示与插件
+## 2.处理未订阅提示
 
-原文提到为了避免未订阅系统的订阅管理提示，可以禁用订阅管理器插件。更准确的做法是修改插件配置，而不是把错误拼写写入 `dnf.cong`。
+为了避免未订阅系统的订阅管理提示，可以禁用 subscription-manager 插件。只修改该插件的配置，不要改 `/etc/dnf/dnf.conf` 的 `plugins=0`，那会关闭全部插件。
 
 只禁用 subscription-manager 插件：
 
@@ -222,7 +226,7 @@ enabled=0
 ```bash
 rpm -ivh package.rpm        # 安装
 rpm -Uvh package.rpm        # 升级或安装
-rpm -e package              # 卸载
+rpm -e package              # 卸载；不自动处理依赖
 rpm -qa                     # 查看所有已安装包
 rpm -q package              # 查询包是否安装
 rpm -ql package             # 查看包安装了哪些文件
@@ -240,7 +244,7 @@ dnf repolist
 dnf search nginx
 dnf info nginx
 dnf install nginx -y
-dnf remove nginx -y
+dnf remove nginx -y         # 会移除不再被依赖的包，生产环境先确认
 dnf update -y
 dnf list installed
 dnf provides /usr/sbin/semanage
@@ -260,7 +264,7 @@ dnf group install "Development Tools" -y
 
 ## 5.配置本地 ISO 仓库
 
-实验环境中，如果 RHEL 未订阅，可以把安装 ISO 挂载为本地仓库：
+实验环境中，如果 RHEL 未订阅，可以把安装 ISO 挂载为本地仓库。需要 root 权限；先把 RHEL 9 ISO 挂到虚拟光驱，用 `lsblk` 确认设备名（不一定是 `/dev/sr0`）：
 
 ```bash
 mkdir -p /mnt/rhel9
@@ -291,10 +295,12 @@ gpgcheck=0
 
 刷新缓存：
 
+> 说明：`gpgcheck=0` 表示不校验包签名，只适合离线实验环境；生产环境应配置 `gpgkey` 并保持 `gpgcheck=1`。
+
 ```bash
 dnf clean all
 dnf makecache
 dnf repolist
 ```
 
-下一篇：[Linux 基本操作（三）：网络、传输与排障](/articles/Linux/Linux基本操作-网络传输与排障/)。
+下一篇：[Linux 基本操作（三）：网络、传输与排障](/articles/Linux/Linux 基本操作-网络传输与排障/)。

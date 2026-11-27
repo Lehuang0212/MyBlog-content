@@ -12,7 +12,7 @@ description: "按反射型、存储型、DOM 相关及过滤绕过等六道 CTFH
 
 # 一、准备：接收端与 Bot 机制
 
-6 道题中有 4 道需要把受害者浏览器的 Cookie 发送到外部接收端。接收端可以是自建 HTTP 服务、内网穿透地址或 Webhook 平台。
+6 道题都需要一个外部接收端；其中反射型额外需要用 Bot 提交带 payload 的 URL。接收端可以是自建 HTTP 服务、内网穿透地址或 Webhook 平台。
 
 接收端脚本 `oob_recv.py`：
 
@@ -467,3 +467,5 @@ http://challenge-dfdb409c3ba65cfc.sandbox.ctfhub.com:10800/?jumpto=javascript:fe
 6. **防御**：按上下文输出编码、会话 Cookie 设置 HttpOnly、部署 CSP、对输入做白名单校验。
 
 XSS 的利用前提是**不可信数据进入 HTML 或 JavaScript 上下文**。测试时应先确认输出位置和上下文，再选择标签、事件或伪协议；不要只依赖一个固定的 `<script>alert(1)</script>`。
+
+> 本文所有技术内容仅用于授权测试与防御学习。未经授权对真实系统进行测试，可能触犯法律。

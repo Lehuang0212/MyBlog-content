@@ -8,7 +8,7 @@ tags:
 description: "从数据库与 SQL 语法入手解释注入成因，梳理联合查询、报错注入、盲注、HTTP 头注入和 sqlmap 的使用场景及相应防御思路。"
 ---
 
-> 本文根据深信服 SCSA-S 课程《SQL 注入》六节课件整理，覆盖数据库基础、SQL 语法、注入原理与分类、联合查询、报错注入、盲注、HTTP 头注入、sqlmap 与防御。靶场部分见《SQL 注入 CTFHub 实战 10 题》。
+> 本文根据深信服 SCSA-S 课程《SQL 注入》六节课件整理，覆盖数据库基础、SQL 语法、注入原理与分类、联合查询、报错注入、盲注、HTTP 头注入、sqlmap 与防御。靶场部分见《SQL 注入：CTFHub 实战 10 题》。
 
 # 引言
 
@@ -148,6 +148,8 @@ SQL 注入（SQL Injection）是服务端漏洞：应用把用户输入拼接进
 | 数据操纵 | `SELECT`、`INSERT`、`UPDATE`、`DELETE` | 查询、插入、修改、删除记录 |
 | 数据控制 | `GRANT`、`REVOKE` | 赋予或收回权限 |
 
+> 说明：SQL 标准将 `SELECT` 单列为 DQL，`INSERT`、`UPDATE`、`DELETE` 属 DML；课件按三组归并。
+
 基本操作：
 
 ```sql
@@ -178,9 +180,11 @@ SELECT * FROM test_table LIMIT 1,5;
 
 1. `WHERE` 对全表数据筛选；
 2. `GROUP BY` 对结果分组；
-3. `SELECT` 对每组执行；
-4. `HAVING` 对分组结果筛选；
+3. `HAVING` 对分组结果筛选；
+4. `SELECT` 对每组执行；
 5. `ORDER BY` 排序。
+
+> 说明：标准逻辑顺序为 FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY。MySQL 允许 `HAVING` 引用 `SELECT` 别名，属于扩展行为。
 
 ## 3.5 UNION 联合查询
 
@@ -197,7 +201,7 @@ SELECT * FROM test_table UNION SELECT 1,2,3;
 
 ## 3.6 information_schema
 
-MySQL 5.5 及以上版本自带 `information_schema` 数据库，保存其他数据库的元数据：
+MySQL 5.5 及以上版本自带 `information_schema` 数据库（更早的 5.0 也已提供，课件按 5.5 讲），保存其他数据库的元数据：
 
 - `SCHEMATA`：数据库名，字段 `SCHEMA_NAME`；
 - `TABLES`：表名和所属数据库，字段 `TABLE_NAME`、`TABLE_SCHEMA`；
@@ -206,7 +210,7 @@ MySQL 5.5 及以上版本自带 `information_schema` 数据库，保存其他数
 查询示例：
 
 ```sql
-SELECT TABLE_NAME, TABLE_SCHEMA FROM information_schema.TABLES WHERE TABLE_SCHEMA = "haha";
+SELECT TABLE_NAME, TABLE_SCHEMA FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'haha';
 SELECT SCHEMA_NAME FROM information_schema.SCHEMATA;
 ```
 
@@ -222,9 +226,11 @@ SELECT SCHEMA_NAME FROM information_schema.SCHEMATA;
 - 文件可读，且大小小于 `max_allowed_packet`；
 - 条件不满足时返回 `NULL`。
 
+以下假设 `offices` 表共 4 列（课件示例表结构）：
+
 ```sql
 SELECT * FROM offices WHERE officecode=7 AND 1=2
-UNION SELECT 0,0,0,LOAD_FILE("c:/test.txt") FROM offices;
+UNION SELECT 0,0,0,LOAD_FILE('c:/test.txt') FROM offices;
 ```
 
 ---
@@ -254,7 +260,7 @@ UNION SELECT 0,0,0,LOAD_FILE("c:/test.txt") FROM offices;
 SELECT username, password FROM users WHERE username='textvalue' AND password='textvalue2';
 ```
 
-用户名输入 `' or 1=1 -- `：
+用户名输入 `' or 1=1 -- `（`--` 后有一个空格）：
 
 ```sql
 SELECT username, password FROM users WHERE username='' or 1=1 -- ' AND password='textvalue2';
@@ -303,7 +309,7 @@ SELECT username, password FROM users WHERE username='' or 1=1 -- ' AND password=
 
 # 五、SQL 注入分类
 
-## 5.1 按注入点类型分类
+## 5.1 按参数数据类型分类
 
 **数字型（整型）注入**：参数为整数，如 ID、年龄、页码。
 
@@ -324,7 +330,7 @@ select ... from ... where id=$id ...
 
 ```text
 http://www.testweb.com/test.php?user=admin
-select ... from ... where id='$id' ...
+select ... from ... where user='$user' ...
 ```
 
 测试：
@@ -371,8 +377,6 @@ select * from 表名 where 字段 like '%' and [查询条件] and '%'='%'
 
 ---
 
----
-
 # 六、注入点与手工注入流程
 
 ## 6.1 寻找注入点
@@ -393,6 +397,8 @@ Content-Length: 43
 
 uname=w3g43we&passwd=h64j4wj5&submit=Submit
 ```
+
+> 说明：该地址为课件/记录中的靶场地址，仅作示例，请勿对非授权目标发起请求。
 
 **其他注入点**：
 
@@ -434,7 +440,7 @@ uname=w3g43we&passwd=h64j4wj5&submit=Submit
 
 使用 `ORDER BY N`：
 
-```sql
+```text
 ?id=1 ORDER BY 1
 ?id=1 ORDER BY 2
 ?id=1 ORDER BY 3
@@ -442,7 +448,7 @@ uname=w3g43we&passwd=h64j4wj5&submit=Submit
 
 当 N 超过实际字段数时，数据库报错。也可以使用：
 
-```sql
+```text
 ?id=1 UNION SELECT 1,2,3
 ```
 
@@ -452,13 +458,13 @@ uname=w3g43we&passwd=h64j4wj5&submit=Submit
 
 让原查询返回空，再执行 `UNION SELECT`：
 
-```sql
+```text
 ?id=-1 UNION SELECT 1,2,3
 ```
 
 页面中显示的数字就是回显位。把目标查询放到回显位：
 
-```sql
+```text
 ?id=-1 UNION SELECT 1,database(),3
 ```
 
@@ -481,7 +487,7 @@ WHERE table_schema=database();
 
 ```sql
 SELECT group_concat(column_name) FROM information_schema.columns
-WHERE table_name="users";
+WHERE table_name='users';
 ```
 
 **读取字段值**：
@@ -661,7 +667,7 @@ SQL 语句执行后，查询结果不能回显到页面，只能通过页面内�
 
 ## 9.5 盲注脚本思路
 
-1. 先判断字符串长度：`length((query)) >= pos`；
+1. 先判断字符串长度（伪代码）：`length(目标查询) > N`；
 2. 对每个位置，用二分法确定 ASCII 码；
 3. 拼接字符，直到长度结束；
 4. 布尔盲注根据页面关键字判断，时间盲注根据响应时间判断。
@@ -881,3 +887,5 @@ SQL 注入的核心是**用户输入改变了 SQL 语句的结构或语义**。�
 8. **防御**：参数化查询、最小权限、错误处理、输入校验、WAF、审计。
 
 SQL 注入的测试应围绕“输入是否进入 SQL 语句、以什么方式拼接、页面如何反馈”三个问题展开。理解语句结构，比记忆单个 payload 更重要。
+
+> 本文所有技术内容仅用于授权测试与防御学习。未经授权对真实系统进行测试，可能触犯法律。

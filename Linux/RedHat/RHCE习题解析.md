@@ -9,6 +9,32 @@ tags:
 description: "围绕 RHCE 练习题整理 Ansible 清单、配置、Playbook、角色、存储、模板、Vault 与定时任务的解题过程，并说明常用模块与验证方法。"
 ---
 
+> 本文根据 RHCE/EX294 风格的 19 道练习题整理。控制节点为 `workstation.lab.example.com`，用户 `devops` 已配置 sudo 免密；题 5、8、10、11 依赖 `rhel-system-roles`、`ansible.posix`、`community.general`，需先完成题 1 与题 3。文中主机名、IP、磁盘、仓库地址、目录均为考试环境示例，实际环境请替换。题干中的 `t ools`、`RPM-GPG- KEY` 等空格/断字是原始文本换行产物。
+
+## 题目索引
+
+| 题号 | 主题 |
+| --- | --- |
+| 1 | 安装并配置 Ansible |
+| 2 | 创建 yum 仓库 |
+| 3 | 安装 Collections |
+| 4 | 安装软件包 |
+| 5 | 使用角色 |
+| 6 | 使用 Timesync RHEL 系统角色 |
+| 7 | 使用 Ansible Galaxy 安装角色 |
+| 8 | 创建和使用角色 |
+| 9 | 从 Ansible Galaxy 使用角色 |
+| 10 | 创建和使用分区 |
+| 11 | 创建和使用逻辑卷 |
+| 12 | 生成主机文件 |
+| 13 | 修改文件内容 |
+| 14 | 创建 Web 内容目录 |
+| 15 | 生成硬件报告 |
+| 16 | 创建 password vault |
+| 17 | 创建用户帐户 |
+| 18 | 更新 Vault 密码 |
+| 19 | 配置 cron 作业 |
+
 # 1、安装并配置 Ansible
 ## 题目：
 ```text
@@ -29,7 +55,7 @@ description: "围绕 RHCE 练习题整理 Ansible 清单、配置、Playbook、�
 ### `ansible` vs `ansible-navigator`
 两者在考试中的定位与区别如下：
 
-|**比较维度**|**ansible (传统 CLI)**|**ansible-navigator (新一代 TUI/CLI)**|
+|**比较维度**|**ansible （传统 CLI)**|**ansible-navigator （新一代 TUI/CLI)**|
 |---|---|---|
 |**运行依赖环境**|直接依赖**宿主机**上安装的 Python 及 Ansible 包|依赖**容器执行环境（Execution Environment, EE）**|
 |**主要交互方式**|纯命令行终端输出 (stdout)|支持文本用户界面 (TUI) 交互，也可通过 `-m stdout` 输出到标准终端|
@@ -73,9 +99,11 @@ podman login utility.lab.example.com
 # 创建并进入工作目录
 mkdir -p /home/devops/ansible
 cd /home/devops/ansible
-# 编辑主机清单文件
-vim /home/devops/ansible/inventory
-# 内容
+```
+
+编辑主机清单文件 `inventory`（`vim /home/devops/ansible/inventory`）：
+
+```ini
 [dev]
 servera
 
@@ -91,24 +119,27 @@ serverd
 
 [webservers:children]
 prod
-# 编写主配置文件
-vim /home/devops/ansible/ansible.cfg
-# ansible.cfg示例配置文件
-ansible-config init --disabled > /tmp/ansible.cfg
-# 写入内容
+```
+
+编辑 `ansible.cfg`（`vim /home/devops/ansible/ansible.cfg`）：
+
+```ini
 [defaults]
 remote_user=devops
 inventory=/home/devops/ansible/inventory
 collections_path=/home/devops/ansible/mycollections
 roles_path=/home/devops/ansible/roles
+
 [privilege_escalation]
 become=true
 become_ask_pass=false
-# 创建集合目录
+```
+
+```bash
+# 创建集合目录和角色目录
 mkdir /home/devops/ansible/mycollections
-# 创建角色目录
 mkdir /home/devops/ansible/roles
-# 检测
+# 检测目录结构
 tree /home/devops/ansible/
 # 登录容器
 podman login utility.lab.example.com
@@ -150,7 +181,7 @@ ansible all -m ping
 | **`gpgcheck`**    | Boolean  | `yes` / `no`                 | 是否开启 GPG 签名校验，对应 `gpgcheck = 1` 或 `0`。               |
 | **`gpgkey`**      | String   | `http://.../RPM-GPG-KEY-...` | GPG 公钥的 URL 地址，对应 `gpgkey = ...`。                    |
 | **`enabled`**     | Boolean  | `yes` / `no`                 | 是否启用该软件源，默认为 `yes`。                                  |
-| **`file`**        | String   | _(可选，如 `rh294`)_             | 指定生成的 `.repo` 文件名（不含后缀）。若不填，默认将配置写入 `[name].repo` 中。 |
+| **`file`**        | String   | _（可选，如 `rh294`)_             | 指定生成的 `.repo` 文件名（不含后缀）。若不填，默认将配置写入 `[name].repo` 中。 |
 ### `ansible-doc` 查阅模块参数
 考场上如果记不清模块参数的拼写（如 `baseurl` 还是 `base_url`），**不要硬记**，直接通过命令行自带的帮助文档查询：
 ```bash
@@ -227,8 +258,8 @@ community-general-4.3.0.tar.gz
 ### Collection 目录架构规范
 Collection 解压安装后遵循严格的目录组织规范：
 `collections_path/ansible_collections/<namespace>/<collection_name>/`
-- **Namespace (命名空间)**：标识开发者或组织（如 `redhat`、`community`、`ansible`）。
-- **Collection Name (集合名称)**：具体的功能集合（如 `rhel_system_roles`、`general`、`posix`）。
+- **Namespace （命名空间）**：标识开发者或组织（如 `redhat`、`community`、`ansible`）。
+- **Collection Name （集合名称）**：具体的功能集合（如 `rhel_system_roles`、`general`、`posix`）。
 - **Playbook 调用方式**：使用全限定集合名称（FQCN）调用模块，例如 `ansible.posix.synchronize` 或 `community.general.ini_file`。
 ###  极速安装与验证指令
 ```bash
@@ -294,7 +325,7 @@ vim packages.yml
   tasks:
     - name: install development tools
       ansible.builtin.dnf:
-        name: "@Development Tools"
+        name: "@RPM Development Tools"
         state: latest
 
     - name: update
@@ -334,7 +365,7 @@ ansible-navigator run packages.yml -m stdout
 # 编辑配置文件
 vim selinux.yml
 ```
-**yml配置文件内容如下：**
+**yml 配置文件内容如下：**
 ```yml
 ---
 - name: selinux
@@ -349,7 +380,7 @@ vim selinux.yml
 # 验证测试
 ansible-navigator run selinux.yml -m stdout
 ```
-# 6、使用Timesync RHEL系统角色
+# 6、使用 Timesync RHEL 系统角色
 ## 题目：
 ```text
 安装 RHEL 系统角色软件包，并创建符合以下条件的playbook， /home/devops/ansible/timesync.yml： 
@@ -363,16 +394,16 @@ ansible-navigator run selinux.yml -m stdout
 
 |**概念名称**|**英文名称**|**本质定位**|**本例中的代表**|**核心作用与运行机制**|
 |---|---|---|---|---|
-|**模块**|**Module**|最小执行单元|`ansible.builtin.dnf`<br><br>  <br><br>`ansible.builtin.copy`|Ansible 的“原子工具”，负责直接在远端主机上执行具体的单步操作。|
-|**角色**|**Role**|自动化配置大礼包|`redhat.rhel_system_roles.timesync`|官方或第三方预先封装好的复杂任务集合，内部包含了完整的逻辑、执行任务与配置模板。|
+|**模块**|**Module**|最小执行单元|`ansible.builtin.dnf`<br><br>  <br><br>`ansible.builtin.copy`|负责直接在远端主机上执行具体的单步操作。|
+|**角色**|**Role**|封装好的任务集合|`redhat.rhel_system_roles.timesync`|预先封装好的复杂任务集合，内部包含完整的逻辑、任务与配置模板。|
 |**角色变量**|**Role Variable**|角色配置开关/入参|`timesync_ntp_servers`|角色暴露给外部调用的“配置接口”，用来给角色传递具体的运行参数。|
 ## 解答：
 ```bash
-# 确保已经安装了rhel-system-roles
-dnf install -y rhel-system-roles
+# 确保已经安装了 rhel-system-roles（需 sudo 权限）
+sudo dnf install -y rhel-system-roles
 # 下方 Playbook 直接使用已安装的 redhat.rhel_system_roles.timesync 集合角色
 ```
-**编辑playbook：**
+**编辑 playbook：**
 ```yml
 # timesync.yml
 ---
@@ -401,14 +432,19 @@ ansible-navigator run -m stdout timesync.yml
 |---|---|---|---|
 |**`ansible-galaxy`**|工具名称|Ansible 官方提供的角色/集合管理 CLI 工具|专门用来搜索、下载、创建和管理 Role 及 Collection。|
 |**`install`**|子命令|执行“安装”动作|告诉工具接下来要进行下载与解压安装。|
-|**`-r`**|`--role-file`<br><br>  <br><br>_(或 `--requirements-file`)_|**指定依赖清单文件**|告诉工具：“不要让我一个个手动输入角色链接，**请按照这个文件里写的列表去批量下载**。”|
+|**`-r`**|`--role-file`<br><br>  <br><br>_（或 `--requirements-file`)_|**指定依赖清单文件**|告诉工具：“不要让我一个个手动输入角色链接，**请按照这个文件里写的列表去批量下载**。”|
 |**`roles/requirements.yaml`**|文件路径|清单文件的相对路径|存放角色 `src`（下载源）和 `name`（重命名）的 YAML 文件。|
 |**`-p`**|`--roles-path`|**指定安装目标目录**|告诉工具：“下载解压后的角色文件夹，**必须存放到这个指定的目录下**。”|
 |**`roles/`**|目录路径|目标保存目录|即当前工作目录下的 `roles/` 文件夹（对应绝对路径 `/home/devops/ansible/roles/`）。|
 ## 解答：
+```bash
+# 先把题目提供的 tar 包复制到工作目录（与题 3 的做法一致）
+cp /home/devops/files/6/*.tar .
+```
+
 ```yaml
 # /home/devops/ansible/roles/requirements.yaml
-# src在考试时应为网址
+# src 在考试时应为网址
 ---
 - src: file:///home/devops/ansible/haproxy.tar
   name: balancer
@@ -484,7 +520,7 @@ vim apache/tasks/main.yml
     src: index.html.j2
     dest: /var/www/html/index.html
 ```
-**编辑ansible目录下的playbook：**
+**编辑 ansible 目录下的 playbook：**
 ```yml
 # newrole.yml
 ---
@@ -506,7 +542,7 @@ Playbook 运行在 balancers 主机组上，并使用 balancer 角色，这个�
 页面同时显示每台受控主机的 PHP 配置
 ```
 ## 解答：
-**编辑playbook：**
+**编辑 playbook：**
 ```yml
 # roles.yml
 - name: phpinfo
@@ -582,11 +618,11 @@ playbook 中包含一个 play，该 play 在 balancers 主机组中的主机上�
 
 |**场景**|**模块名称**|**关键参数解释**|
 |---|---|---|
-|**创建分区**|`community.general.parted`|`device: /dev/vdb`<br><br>  <br><br>`number: 1` _(分区号)_<br><br>  <br><br>`part_end: 1500MiB` _(分区结束位置/大小)_<br><br>  <br><br>`state: present`|
-|**格式化**|`community.general.filesystem`|`fstype: ext4` _(文件系统类型)_<br><br>  <br><br>`dev: /dev/vdb1` _(注意是第一个分区 vdb1)_|
+|**创建分区**|`community.general.parted`|`device: /dev/vdb`<br><br>  <br><br>`number: 1` _（分区号）_<br><br>  <br><br>`part_end: 1500MiB` _（分区结束位置/大小）_<br><br>  <br><br>`state: present`|
+|**格式化**|`community.general.filesystem`|`fstype: ext4` _（文件系统类型）_<br><br>  <br><br>`dev: /dev/vdb1` _（注意是第一个分区 vdb1)_|
 |**创建目录**|`ansible.builtin.file`|`path: /newpart`<br><br>  <br><br>`state: directory`|
-|**持久化挂载**|`ansible.posix.mount`|`path: /newpart` _(挂载点)_<br><br>  <br><br>`src: /dev/vdb1` _(设备)_<br><br>  <br><br>`fstype: ext4`<br><br>  <br><br>`state: mounted` _(自动写入 /etc/fstab 并立即挂载)_|
-**查看示例:**
+|**持久化挂载**|`ansible.posix.mount`|`path: /newpart` _（挂载点）_<br><br>  <br><br>`src: /dev/vdb1` _（设备）_<br><br>  <br><br>`fstype: ext4`<br><br>  <br><br>`state: mounted` _（自动写入 /etc/fstab 并立即挂载）_|
+**查看示例：**
 ```bash
 ansible-doc debug 
 ansible-doc parted 
@@ -595,7 +631,7 @@ ansible-doc file
 ansible-doc mount
 ```
 ## 解答：
-**编辑playbook：**
+**编辑 playbook：**
 ```yml
 # partition.yml
 ---
@@ -825,13 +861,16 @@ Ansible 在后台自动解析生成的 `groups` 变量结构其实长这样：
 ```bash
 # 拷贝文件
 cp /home/devops/files/10/hosts.j2 .
-# 编辑.j2模板文件
-# 添加以下内容
+```
+
+编辑 `.j2` 模板文件，添加以下内容：
+
+```jinja2
 {% for item in groups.all %}
 {{ hostvars[item]['ansible_default_ipv4']['address'] }} {{ hostvars[item]['ansible_fqdn'] }} {{ hostvars[item]['ansible_hostname'] }}
 {% endfor %}
 ```
-**编辑playbook：**
+**编辑 playbook：**
 ```yml
 # hosts.yml
 ---
@@ -861,7 +900,7 @@ ansible dev -m shell -a 'cat /etc/myhosts'
 在 prod 主机组的主机中，内容是： Production
 ```
 ## 解答：
-**编辑playbook：**
+**编辑 playbook：**
 ```yml
 ---
 - name: update issue
@@ -936,7 +975,7 @@ ansible dev -m shell -a 'cat /etc/myhosts'
     - `name`: 系统**服务进程名**（例如 `httpd`、`sshd`）。
     - `state`: 服务状态，包含 `started`、`stopped`、`restarted`、`reloaded`。
 ## 解答：
-**编辑playbook：**
+**编辑 playbook：**
 ```yml
 ---
 - name: webcontent
@@ -1007,14 +1046,19 @@ curl http://servera.lab.example.com/webdev/index.html
 cp /home/devops/files/13/hwreport.empty .
 # 查看模板文件
 cat hwreport.empty
-# Hardware report 
-HOST=inventoryhostname 
-MEMORY=memory_in_MB 
-BIOS=BIOS_version 
-DISK_SIZE_VDA=disk_vda_size 
+```
+
+模板文件内容：
+
+```text
+# Hardware report
+HOST=inventoryhostname
+MEMORY=memory_in_MB
+BIOS=BIOS_version
+DISK_SIZE_VDA=disk_vda_size
 DISK_SIZE_VDB=disk_vdb_size
 ```
-**编辑playbook：**
+**编辑 playbook：**
 ```yml
 ---
 - name: dis report
@@ -1064,20 +1108,30 @@ Vault 文件中含有两个变量，名称如下：
 ```
 ## 解答：
 ```bash
-# 创建密码文件secret.txt并写入密码，修改文件权限
+# 创建密码文件 secret.txt 并写入密码，修改文件权限
 echo "redhat" > secret.txt
 chmod 600 secret.txt
-# 修改ansible配置文件，写入新配置
+# 修改 ansible.cfg，在 defaults 下添加
 vim ansible.cfg
-# 在defaults下添加
+```
+
+```ini
 vault_password_file=/home/devops/ansible/secret.txt
-# 执行命令创建locker.yml文件，写入题目给出的变量信息
+```
+
+Vault 文件中写入以下变量：
+
+```yaml
+pw_developer: Imadev
+pw_manager: Imamgr
+```
+
+```bash
+# 执行命令创建 locker.yml 文件，写入题目给出的变量信息
 ansible-vault create locker.yml
-pw_developer: Imadev 
-pw_manager: Imamgr 
 # 执行命令查看内容
-cat locker.yml # 密文
-ansible-vault view locker.yml  # 明文
+cat locker.yml      # 密文
+ansible-vault view locker.yml   # 明文
 ```
 # 17、创建用户帐户
 ## 题目：
@@ -1092,7 +1146,7 @@ ansible-vault view locker.yml  # 明文
 # 拷贝用户文件
 cp /home/devops/files/15/user_list.yml .
 ```
-**编辑playbook：**
+**编辑 playbook：**
 ```yml
 # users.yml
 ---
@@ -1147,6 +1201,8 @@ ansible all -m shell -a "id bob"
 ansible all -m shell -a "id sally"
 ansible all -m shell -a "id fred"
 ```
+
+> 说明：bob、sally、fred 取自 `files/15/user_list.yml`，不是固定用户名。
 # 18、更新 Ansible 库的密钥
 ## 题目：
 ```text
@@ -1171,7 +1227,7 @@ ansible-vault rekey expense.yml --ask-vault-pass
 	用户 natasha 每隔 2 分钟执行 logger “RH294 in progress”
 ```
 ## 解答：
-**编辑playbook：**
+**编辑 playbook：**
 ```yml
 ---
 - name: create cron for natasha
@@ -1199,3 +1255,13 @@ ansible-navigator run cron.yml -m stdout
 # 测试
 ansible all -m shell -a "crontab -u natasha -l"
 ```
+
+---
+
+## 总结
+
+- 19 道题的核心流程是：先准备清单与 `ansible.cfg`，再写 playbook，最后用 `ansible-navigator` 或 `ansible` 验证。
+- 易错点：包组名要与题干一致；系统角色与集合要先安装；Vault 密码文件改动后要恢复；`files/` 下的 tar、模板、用户清单要先拷贝到工作目录。
+- 文中主机名、IP、磁盘、仓库地址、目录均为实验环境示例。
+
+> 本文命令仅用于实验或授权环境，请勿在生产系统直接照抄。

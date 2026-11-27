@@ -16,8 +16,6 @@ cat /etc/redhat-release
 uname -r
 ```
 
-<!-- more -->
-
 # 一、学习 Linux 时先建立的框架
 
 Linux 的基础学习可以按一条主线理解：系统如何识别用户，用户如何访问文件，程序如何变成进程，服务如何长期运行，系统如何联网、安装软件和传输数据。
@@ -38,10 +36,12 @@ Linux 的基础学习可以按一条主线理解：系统如何识别用户，�
 
 ```bash
 mandb
-whatis command
-command --help
-man command
+whatis <命令名>
+<命令名> --help
+man <命令名>
 ```
+
+`<...>` 表示需要替换的占位符。
 
 # 二、Linux 文件系统与常用操作
 
@@ -86,7 +86,7 @@ cp file newfile             # 复制文件
 cp -a dir dir.bak            # 归档方式复制目录，尽量保留属性
 mv old new                  # 移动或重命名
 rm -i file                  # 删除文件，交互确认
-rm -r dir                   # 删除目录
+rm -r dir                   # 删除目录（危险，先在实验环境确认路径）
 file filename               # 判断文件类型
 stat filename               # 查看文件元数据
 du -sh dir                  # 查看目录占用空间
@@ -113,9 +113,11 @@ ln -s source softlink
 | 类型 | 特点 |
 | --- | --- |
 | 硬链接 | 指向同一个 inode，不能跨文件系统，通常不能给目录创建 |
-| 软链接 | 类似快捷方式，保存目标路径，可跨文件系统，可指向目录 |
+| 软链接 | 一个独立文件，内容是目标路径字符串，可跨文件系统、可指向目录 |
 
 # 三、用户与用户组管理
+
+> 本章的 `useradd`、`usermod`、`userdel`、`passwd`、`chage`、`visudo` 等命令需要 root 权限；普通用户请加 `sudo`。`passwd username` 等操作只有 root 可以为他人修改密码。
 
 ## 1.用户、用户组和 3A 机制
 
@@ -202,7 +204,7 @@ useradd username
 useradd -u 2000 -g groupname -G wheel -d /home/username -s /bin/bash username
 
 userdel username
-userdel -r username
+userdel -r username        # 同时删除家目录和邮件，危险操作
 
 groupadd groupname
 groupadd -g 3000 groupname
@@ -229,6 +231,8 @@ usermod -U username              # 解锁用户
 watch -n 1 "tail -n 3 /etc/passwd /etc/group; ls -l /home"
 ```
 
+按 `Ctrl+C` 退出 `watch`。
+
 ## 6.密码和账号有效期
 
 ```bash
@@ -236,7 +240,7 @@ passwd username          # 设置密码
 passwd -S username       # 查看密码状态
 passwd -l username       # 锁定密码认证
 passwd -u username       # 解锁密码认证
-passwd -d username       # 删除密码
+passwd -d username       # 清空密码（账号将可无密码登录，勿在生产环境使用）
 passwd -e username       # 强制下次登录改密码
 
 chage -l username        # 查看账号密码周期
@@ -245,7 +249,7 @@ chage -m 1 username      # 最短使用 1 天
 chage -M 40 username     # 最长使用 40 天
 chage -W 7 username      # 过期前 7 天警告
 chage -I 7 username      # 过期后 7 天宽限
-chage -E 2026-01-01 username
+chage -E 2027-12-31 username   # 账号到期日，到期后无法登录
 ```
 
 ## 7.sudo 权限下放
@@ -459,11 +463,11 @@ chattr -a file
 常见用途：
 
 ```bash
-chattr +i /etc/passwd
-chattr +a /var/log/messages
+chattr +i /tmp/testfile        # 演示用，结束后 chattr -i /tmp/testfile 恢复
+chattr +a /tmp/test.log
 ```
 
-使用时要谨慎，否则容易造成自己无法修改配置文件。
+不要在 `/etc/passwd` 等关键文件上直接练习；如果已经设置，用 `chattr -i` 恢复。
 
 ## 9.SELinux 基础补充
 
@@ -495,4 +499,4 @@ ls -Zd dir
 restorecon -Rv /path
 ```
 
-下一篇：[Linux 基本操作（二）：进程、服务与软件](/articles/Linux/Linux基本操作-进程服务与软件/)。
+下一篇：[Linux 基本操作（二）：进程、服务与软件](/articles/Linux/Linux 基本操作-进程服务与软件/)。
